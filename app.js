@@ -69,7 +69,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 const board = $("board"), selEl = $("sel"), scroller = $("scroller"), hover = $("hover"), orderDlg = $("orderDlg");
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), coarse = matchMedia("(pointer: coarse)");
 let sel = null, scale = 1, anim = 0, animEnd = 0;
-let finish = null;
+let finish = null, notice = "";
 const stopAnim = () => { cancelAnimationFrame(anim); clearTimeout(animEnd); finish = null; };
 board.style.setProperty("--cols", W); board.style.setProperty("--rows", H);
 $("w").max = W; $("h").max = H;
@@ -162,8 +162,8 @@ function render() {
   $("finder").hidden = !finding; $("card").hidden = !in3d;
   $("dock").classList.toggle("picked", Boolean(sel) && !in3d);
   if (!sel) {
-    $("hint").textContent = scale < CLOSE ? coarse.matches ? "Loqonu yüklə və ya boş yerə bas." : "Loqonu bura at və ya boş yerə bas."
-      : coarse.matches ? "Pikselin üstünə bas. Ölçünü sonra dəyişərsən." : "Bir piksel üçün bas, böyük yer üçün çək. Uzaqlaşmaq üçün çarxı fırlat.";
+    $("hint").textContent = notice || (scale < CLOSE ? coarse.matches ? "Loqonu yüklə və ya boş yerə bas." : "Loqonu bura at və ya boş yerə bas."
+      : coarse.matches ? "Pikselin üstünə bas. Ölçünü sonra dəyişərsən." : "Bir piksel üçün bas, böyük yer üçün çək. Uzaqlaşmaq üçün çarxı fırlat.");
     return;
   }
   const { x, y, w, h } = sel, ok = free(), size = `${w} × ${h}`;
@@ -392,7 +392,8 @@ async function open3d() {
     city.ac(() => { if (in3d && sel && free()) showLand({ ...sel }); });
   } catch (e) {
     console.error(e); label3d("3D", false);
-    $("hint").textContent = "3D bu cihazda açılmadı. Xəritədən istifadə et.";
+    notice = "3D bu cihazda açılmadı. Xəritədən istifadə et."; render();
+    setTimeout(() => { notice = ""; render(); }, 8000);
   } finally { busy = false; btn3d.removeAttribute("aria-busy"); }
 }
 function close3d(then) {
