@@ -1,4 +1,4 @@
-// ?numune linki: saytın dolu halda necə görünəcəyini göstərir. Adlar və loqolar uydurmadır.
+// Demo loqolar (.env faylında DEMO=1). Adlar uydurmadır. Yer tutmurlar: həmin yeri almaq olur.
 "use strict";
 window.numuneYerler = (W, H) => {
   let s = 20261222;
