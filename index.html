@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bir milyon piksel</title>
+<meta name="description" content="Bir milyon piksellik sahədə öz yerini seç, loqonu yerləşdir. 1 piksel 10 qəpik.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 0h4v4H0z'/%3E%3Cpath fill='%2317264d' d='M0 0h1v1H0zM3 1h1v1H3zM0 3h1v1H0z'/%3E%3Cpath fill='%23b3203a' d='M1 1h2v2H1z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Handjet:wght@500..700&family=Onest:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Bir milyon piksel</h1>
+    <p id="note"></p>
+  </div>
+  <nav aria-label="Səhifələr"><a class="plain" href="yardim.html">Yardım hesabatı</a><a class="plain" href="sertler.html">Şərtlər</a></nav>
+  <button type="button" class="plain" id="howOpen">Necə işləyir</button>
+  <button type="button" class="main" id="buy">Piksel al</button>
+</header>
+
+<main class="scroller" id="scroller" aria-label="Piksel sahəsi">
+  <div class="board" id="board">
+    <div id="logos"></div>
+    <div class="hover" id="hover" hidden></div>
+    <div class="sel" id="sel" tabindex="0" role="group" aria-describedby="keys" hidden>
+      <img id="selLogo" alt="" hidden>
+      <span class="tag" id="tag" aria-hidden="true"></span>
+      <span class="handle" id="handle" aria-hidden="true"></span>
+    </div>
+  </div>
+</main>
+<p id="keys" class="sr">Ox düymələri bir piksel hərəkət etdirir, Shift və ox düymələri ölçünü bir piksel dəyişir, Enter sifarişi açır.</p>
+
+<div class="dock">
+  <div class="start" id="start">
+    <p id="hint" role="status"></p>
+    <label class="main pick">Loqo yüklə<input type="file" id="pick" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label>
+  </div>
+  <div class="bar" id="bar" hidden>
+    <div class="sum"><strong id="barPrice"></strong><span id="barSize"></span></div>
+    <div class="nudge" role="group" aria-label="Bir piksel hərəkət etdir">
+      <button type="button" data-d="-1,0" aria-label="Sola"><svg viewBox="0 0 7 7"><path d="M4 1h1v5H4V5H3V4H2V3h1V2h1z"/></svg></button>
+      <button type="button" data-d="0,-1" aria-label="Yuxarı"><svg viewBox="0 0 7 7"><path d="M1 4h1V3h1V2h1v1h1v1h1v1H1z"/></svg></button>
+      <button type="button" data-d="0,1" aria-label="Aşağı"><svg viewBox="0 0 7 7"><path d="M1 2h5v1H5v1H4v1H3V4H2V3H1z"/></svg></button>
+      <button type="button" data-d="1,0" aria-label="Sağa"><svg viewBox="0 0 7 7"><path d="M2 1h1v1h1v1h1v1H4v1H3v1H2z"/></svg></button>
+    </div>
+    <button type="button" class="plain" id="clear">Ləğv et</button>
+    <button type="button" class="main" id="next">Sifariş et</button>
+  </div>
+  <div class="zoom" role="group" aria-label="Böyütmə">
+    <button type="button" id="zoomOut" aria-label="Kiçilt">−</button>
+    <button type="button" id="zoomIn" aria-label="Böyüt">+</button>
+  </div>
+</div>
+
+<dialog id="orderDlg" aria-labelledby="price">
+  <form class="order" id="order" novalidate>
+    <div class="head">
+      <div><h2 id="price" tabindex="-1" autofocus></h2><p id="detail"></p></div>
+      <button type="button" class="x" data-close aria-label="Bağla">×</button>
+    </div>
+    <div class="dims">
+      <label>En, piksel<input id="w" type="number" inputmode="numeric" min="1" max="1000" step="1"></label>
+      <label>Hündürlük, piksel<input id="h" type="number" inputmode="numeric" min="1" max="1000" step="1"></label>
+    </div>
+    <div class="presets" id="presets" role="group" aria-label="Hazır ölçülər"></div>
+    <label class="field">Biznesin adı<input id="name" type="text" autocomplete="organization" maxlength="60"></label>
+    <label class="field">Sayt və ya Instagram<input id="link" type="text" inputmode="url" autocomplete="url" maxlength="120"></label>
+    <label class="field">VÖEN, varsa<input id="voen" type="text" inputmode="numeric" autocomplete="off" maxlength="14"></label>
+    <label class="file" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/svg+xml,image/webp">
+      <img id="thumb" alt="" hidden><span id="fileText">Loqonu əlavə et</span>
+    </label>
+    <label class="agree"><input type="checkbox" id="agree"><span><a href="sertler.html" target="_blank">Şərtləri</a> oxudum. Loqonun 3 il reklam kimi göstərilməsinə razıyam.</span></label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="main send" id="send" type="submit">Mesajı hazırla</button>
+    <button type="button" class="text" data-close>Yerini dəyiş</button>
+  </form>
+  <div class="order" id="done" hidden>
+    <div class="head"><h2 id="doneT" tabindex="-1"></h2><button type="button" class="x" data-close aria-label="Bağla">×</button></div>
+    <p id="doneText"></p>
+    <a class="main send wa" id="wa" target="_blank" rel="noopener">WhatsApp-da göndər</a>
+    <button type="button" class="text" id="copy">Mətni kopyala</button>
+  </div>
+</dialog>
+
+<dialog id="howDlg" aria-labelledby="howT">
+  <div class="how">
+    <div class="head"><h2 id="howT" tabindex="-1" autofocus>Necə işləyir</h2><button type="button" class="x" data-close aria-label="Bağla">×</button></div>
+    <ol>
+      <li><h3>Yerini seç</h3><p>Loqonu sahəyə at və xanaların üstündə istədiyin yerə çək. Bir piksel üçün boş yerə bas, piksellər yaxınlaşsın.</p></li>
+      <li><h3>Sifarişi göndər</h3><p>Hazır mesajı WhatsApp-da bizə göndər, loqonu da söhbətə əlavə et.</p></li>
+      <li><h3>Ödə</h3><p>Ödəniş məlumatını WhatsApp-da yazırıq. 1 piksel 10 qəpik, ən kiçik sifariş 5 AZN. Satış hələ açılmayıb, indi ödəniş alınmır.</p></li>
+      <li><h3>Loqon saytdadır</h3><p>Ödənişdən sonra loqonu 3 illik qoyuruq. Üstünə basan sənin səhifənə keçir.</p></li>
+    </ol>
+    <p>Satışın 20 faizini ehtiyacı olanlara veririk. Bütün loqolar reklamdır və hər birinə əvvəlcədən baxırıq.</p>
+    <p class="links"><a href="yardim.html">Yardım hesabatı</a> <a href="sertler.html">Şərtlər və satıcı</a></p>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
