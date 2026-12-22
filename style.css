@@ -35,6 +35,7 @@ h1 { font: 500 2.1rem/1 var(--display); letter-spacing: .015em; white-space: now
 .top a.plain { display: grid; place-items: center; color: inherit; text-decoration: none; }
 
 /* Piksel sahəsi */
+.scroller, .world { grid-row: 2; grid-column: 1; }
 .scroller { display: grid; justify-content: start; align-content: start; overflow: hidden; background: #fff; touch-action: none; overscroll-behavior: none; }
 .board {
   position: relative; width: calc(var(--s) * var(--cols) * 1px); height: calc(var(--s) * var(--rows) * 1px); outline: 1px solid var(--line2);
@@ -71,12 +72,40 @@ a.spot:hover, a.spot:focus-visible { z-index: 2; outline: 3px solid var(--ink); 
 .tiny::before { content: ""; position: absolute; inset: -12px; }
 .tiny .handle { right: -46px; bottom: -46px; }
 
+/* 3D şəhər */
+.world { position: relative; overflow: hidden; background: #fff; }
+.world canvas { position: absolute; inset: 0; display: block; touch-action: none; cursor: grab; }
+.world canvas:active { cursor: grabbing; }
+.world canvas:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.d3 .scroller { visibility: hidden; }
+.tip { position: fixed; z-index: 4; left: 0; top: 0; pointer-events: none; background: #fff; border: 2px solid var(--ink); padding: 2px 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+
 /* Aşağı panel */
 .dock {
   position: fixed; z-index: 5; inset: auto 16px calc(16px + var(--safe)); pointer-events: none;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
 }
-.dock > * { pointer-events: auto; background: #fff; border: 2px solid var(--ink); }
+.panel { pointer-events: auto; background: #fff; border: 2px solid var(--ink); }
+.edge { border: 2px solid var(--ink); }
+.to3d { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 0 18px 0 14px; font: 600 1.7rem/1 var(--display); white-space: nowrap; }
+.to3d svg { width: 26px; fill: var(--red); shape-rendering: crispEdges; }
+.to3d:hover { background: var(--tint); }
+.to3d[aria-busy=true] { cursor: progress; }
+.finder { padding: 6px; }
+.finder .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 8px; font-weight: 600; font-size: 15px; }
+.finder .x, .card .x { margin: 0; }
+.sizes { display: flex; gap: 6px; }
+.size { min-height: 56px; min-width: 92px; padding: 4px 10px; border: 0; background: var(--tint); text-align: left; line-height: 1.25; font-weight: 600; white-space: nowrap; }
+.size span { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.size:hover { background: var(--ink); color: #fff; } .size:hover span { color: #fff; }
+.card { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 6px 6px 6px 14px; font-size: 15px; }
+.card strong { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.card strong:empty { display: none; }
+.card div { margin-right: auto; padding-right: 8px; min-width: 0; }
+.card a { display: grid; place-items: center; text-decoration: none; }
+/* Boş yer axtaranda loqolar solur, boş yerlər görünür */
+.spot { transition: opacity .2s; }
+.finding .spot { opacity: .18; }
 .start { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 6px 6px 6px 14px; font-weight: 500; font-size: 15px; }
 .pick { position: relative; display: grid; place-items: center; overflow: hidden; }
 .pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
@@ -156,7 +185,7 @@ h3 { font-size: 17px; font-weight: 600; }
 .given li { display: grid; grid-template-columns: 100px 1fr auto; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line2); overflow-wrap: anywhere; }
 .given time { color: var(--soft); }
 
-@media (max-width: 860px) { .top nav { display: none; } .text-page .top nav { display: flex; } }
+@media (max-width: 860px) { .picked .to3d { display: none; } .top nav { display: none; } .text-page .top nav { display: flex; } }
 @media (max-width: 640px) {
   .text-page .top a.home { font-size: 1.65rem; } .text-page h1 { font-size: 2.6rem; }
   .given li { grid-template-columns: 1fr auto; } .given time { grid-column: 1 / -1; }
@@ -165,10 +194,16 @@ h3 { font-size: 17px; font-weight: 600; }
   .top p { font-size: 13px; }
   .top .plain { padding: 0 10px; font-size: 14px; }
   .top .main { padding: 0 12px; }
-  .dock { inset-inline: 12px; bottom: calc(12px + var(--safe)); flex-wrap: wrap-reverse; }
+  .dock { inset-inline: 12px; bottom: calc(12px + var(--safe)); display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .to3d { grid-column: 1; grid-row: 1; justify-self: start; min-height: 48px; font-size: 1.5rem; }
+  .zoom { grid-column: 2; grid-row: 1; }
+  .start, .finder, .card, .bar { grid-column: 1 / -1; grid-row: 2; }
+  .sizes { display: grid; grid-template-columns: repeat(4, 1fr); } .size { min-width: 0; padding: 4px 8px; }
+  .size { font-size: 15px; } .size span { font-size: 12px; }
   .bar { width: 100%; justify-content: space-between; }
   .bar .plain, .bar .main { flex: 1; }
-  .start { max-width: calc(100% - 60px); padding: 10px; }
+  .start { padding: 10px; } .start p { width: 100%; } .start .plain, .start .main { flex: 1; }
+  .bar .sum { flex: 1 0 40%; } .bar .plain, .bar .main { padding: 0 10px; }
   dialog { width: 100%; max-width: none; margin: auto 0 0; border-width: 2px 0 0; max-height: calc(100dvh - 24px); }
   .order, .how { padding: 20px 16px calc(20px + var(--safe)); gap: 14px; }
 }

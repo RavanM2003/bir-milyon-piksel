@@ -16,6 +16,7 @@ const place = (el, x, y, w, h) => {
 };
 
 /* ── Satılmış və saxlanılan yerlər serverdən gəlir ── */
+const demo = new URLSearchParams(location.search).has("numune");   // ?numune: sayt dolu olanda necə görünür
 let cfg = { qepik: 10, minimum: 500, saat: 24, faiz: 20, whatsapp: "" }, spots = [], lastSpots = "";
 const small = (px) => px * cfg.qepik < cfg.minimum;
 const cost = (px) => azn(Math.max(cfg.minimum, px * cfg.qepik) / 100);
@@ -49,12 +50,17 @@ function drawSpots() {
   }));
 }
 async function refresh() {
-  const d = await api("/api/yerler"), text = JSON.stringify(d);
+  const d = await api("/api/yerler");
+  if (demo) { await import("./numune.js"); d.yerler = numuneYerler(W, H); }
+  const text = JSON.stringify(d);
   if (text === lastSpots) return;
   lastSpots = text; cfg = d; spots = d.yerler;
   const taken = spots.reduce((t, s) => t + s.w * s.h, 0);
   $("note").textContent = `1 piksel ${azn(cfg.qepik / 100)}. ` + (taken ? `${fmt(W * H - taken)} boşdur. Loqolar reklamdır.` : `Satışın ${cfg.faiz} faizi yardıma gedir.`);
+  if (demo) $("note").textContent = "Nümunə görünüş. Loqolar uydurmadır.";
   drawSpots(); render();
+  if (finding) drawFinder();
+  if (in3d) city.yenile(spots).then(() => card());
 }
 setInterval(() => { if (!document.hidden && !drag) refresh().catch(() => {}); }, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
@@ -113,8 +119,8 @@ function zoomTo(target, cx, cy) {
   finish = () => { stopAnim(); setScale(target, cx, cy, focus); };
   animEnd = setTimeout(finish, 450);
 }
-$("zoomIn").onclick = () => sel ? zoomSel(scale * 2) : zoomTo(scale * 2);
-$("zoomOut").onclick = () => zoomTo(scale / 2);
+$("zoomIn").onclick = () => in3d ? city.boyut(1.5) : sel ? zoomSel(scale * 2) : zoomTo(scale * 2);
+$("zoomOut").onclick = () => in3d ? city.boyut(1 / 1.5) : zoomTo(scale / 2);
 function zoomSel(s) { showSel(true); zoomTo(s); }
 scroller.addEventListener("wheel", (e) => {
   e.preventDefault(); stopAnim();
@@ -151,8 +157,10 @@ function clearSel() {
   render();
 }
 function render() {
-  selEl.hidden = $("bar").hidden = !sel;
-  $("start").hidden = Boolean(sel);
+  selEl.hidden = !sel;
+  $("bar").hidden = !sel || in3d; $("start").hidden = Boolean(sel) || in3d || finding;
+  $("finder").hidden = !finding; $("card").hidden = !in3d;
+  $("dock").classList.toggle("picked", Boolean(sel) && !in3d);
   if (!sel) {
     $("hint").textContent = scale < CLOSE ? coarse.matches ? "Loqonu yüklə və ya boş yerə bas." : "Loqonu bura at və ya boş yerə bas."
       : coarse.matches ? "Pikselin üstünə bas. Ölçünü sonra dəyişərsən." : "Bir piksel üçün bas, böyük yer üçün çək. Uzaqlaşmaq üçün çarxı fırlat.";
@@ -170,7 +178,8 @@ function render() {
   $("price").textContent = $("barPrice").textContent = cost(w * h);
   $("detail").textContent = `${fmt(w * h)} piksel, yeri x ${x}, y ${y}.` + (small(w * h) ? ` Ən kiçik sifariş ${azn(cfg.minimum / 100)}.` : "");
   $("barSize").textContent = ok ? `x ${x}, y ${y}` : "Bu yer tutulub";
-  $("next").disabled = !ok;
+  $("next").disabled = !ok; $("move").hidden = ok;
+  $("other").textContent = ok ? "Başqa yer" : "Yaxın boş yer";
   if (document.activeElement !== $("w")) $("w").value = w;
   if (document.activeElement !== $("h")) $("h").value = h;
   document.querySelectorAll(".preset").forEach((b) => b.setAttribute("aria-pressed", w === h && +b.dataset.n === w));
@@ -258,9 +267,152 @@ board.addEventListener("click", (e) => {
   set(p.cx, p.cy, 1, 1);
   setTimeout(openOrder, 180);
 });
+
+/* ── Boş yer tap: ölçünü seç, ən yaxın boş yer özü tapılsın ── */
+const R = W + 1, sums = new Int32Array(R * (H + 1));   // sums[y, x]: sol yuxarı küncdən bura qədər tutulan piksellər
+let sumsFor = null, offered = [], origin = null, finding = false;
+function prepare() {
+  if (sumsFor === spots) return;
+  sums.fill(0);
+  for (const s of spots) for (let y = s.y; y < s.y + s.h; y++) sums.fill(1, (y + 1) * R + s.x + 1, (y + 1) * R + s.x + s.w + 1);
+  for (let y = 1; y <= H; y++) for (let x = 1, row = 0; x < R; x++) { row += sums[y * R + x]; sums[y * R + x] = row + sums[(y - 1) * R + x]; }
+  sumsFor = spots; offered = [];
+}
+function nearest(w, h, c, skip = [], away = 0) {
+  prepare();
+  for (const st of [10, 1]) {   // əvvəlcə 10 piksellik xanalara oturan yer
+    let best = null, min = Infinity;
+    for (let y = 0; y <= H - h; y += st) for (let x = 0; x <= W - w; x += st) {
+      const d = (x + w / 2 - c.x) ** 2 + (y + h / 2 - c.y) ** 2;
+      if (d >= min || sums[(y + h) * R + x + w] - sums[y * R + x + w] - sums[(y + h) * R + x] + sums[y * R + x]) continue;
+      if (skip.some((s) => hits({ x: x - away, y: y - away, w: w + 2 * away, h: h + 2 * away }, s))) continue;
+      min = d; best = { x, y, w, h };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function biggest() {   // ən böyük boş kvadratın tərəfi
+  prepare();
+  const taken = (x, y) => sums[(y + 1) * R + x + 1] - sums[y * R + x + 1] - sums[(y + 1) * R + x] + sums[y * R + x];
+  const side = new Int16Array(R); let max = 0;
+  for (let y = 0; y < H; y++) for (let x = 0, diag = 0; x < W; x++) {
+    const up = side[x + 1]; side[x + 1] = taken(x, y) ? 0 : Math.min(up, side[x], diag) + 1;
+    diag = up; if (side[x + 1] > max) max = side[x + 1];
+  }
+  return max;
+}
+const centre = () => { const r = scroller.getBoundingClientRect(), p = point(r.left + r.width / 2, r.top + r.height / 2); return { x: clamp(p.x, 0, W), y: clamp(p.y, 0, H) }; };
+function reveal() {
+  stopAnim();
+  if (Math.min(sel.w, sel.h) * scale < 24) zoomSel(Math.min(WORK, 90 / Math.max(sel.w, sel.h))); else showSel();
+}
+function goFree(w, h, c, more) {
+  prepare();
+  if (!more) { offered = []; origin = c; }
+  const q = (more && nearest(w, h, origin, offered, 100)) || nearest(w, h, origin, offered) || (offered = [], nearest(w, h, origin));
+  if (!q) return false;
+  offered.push(q); finding = false; board.classList.remove("finding");
+  set(q.x, q.y, w, h); reveal();
+  return true;
+}
+function drawFinder() {
+  const max = biggest(), list = [10, 25, 50, 100].filter((n) => n <= max);
+  if (max && max < 100 && !list.includes(max)) list.push(max);
+  $("finderT").textContent = !max ? "Boş yer qalmayıb." : max < 100 ? `Ən böyük boş yer ${max} × ${max}` : "Nə boyda yer lazımdır?";
+  $("sizes").replaceChildren(...list.slice(-4).map((n) => {
+    const b = document.createElement("button"), p = document.createElement("span");
+    b.type = "button"; b.className = "size"; b.textContent = `${n} × ${n}`; p.textContent = cost(n * n); b.append(p);
+    b.onclick = () => { if (goFree(n, n, centre())) selEl.focus({ preventScroll: true }); };
+    return b;
+  }));
+}
+function openFinder(on) {
+  finding = on; board.classList.toggle("finding", on);
+  if (on) drawFinder();
+  render();
+  if (on) ($("sizes").firstChild || $("finderX")).focus({ preventScroll: true }); else $("find").focus({ preventScroll: true });
+}
+$("find").onclick = () => openFinder(true);
+$("finderX").onclick = () => openFinder(false);
+const selCentre = () => ({ x: sel.x + sel.w / 2, y: sel.y + sel.h / 2 });
+function another() {
+  const ok = free(), last = offered.at(-1);
+  // yer əl ilə dəyişibsə, axtarış yeni yerdən başlayır
+  if (ok && (!last || last.x !== sel.x || last.y !== sel.y || last.w !== sel.w || last.h !== sel.h)) { prepare(); offered = [{ ...sel }]; origin = selCentre(); }
+  if (goFree(sel.w, sel.h, selCentre(), ok)) return true;
+  const n = biggest(), t = n ? `Bu ölçüdə boş yer yoxdur. Ən böyüyü ${n} × ${n}` : "Boş yer qalmayıb";
+  $("barSize").textContent = t; if (orderDlg.open) $("err").textContent = t + ".";
+  return false;
+}
+$("other").onclick = another;
+$("move").onclick = () => { if (another()) $("send").focus(); };
+
+/* ── 3D şəhər: three.js yalnız düyməyə basanda yüklənir ── */
+const btn3d = $("to3d"), tip = $("tip");
+let city = null, in3d = false, busy = false, land = null;
+function card(c = {}) {
+  land = c.land ?? null;
+  $("cardT").textContent = c.title ?? "";
+  $("cardP").textContent = c.text ?? (spots.some((s) => s.loqo) ? "Binaya bas, loqonu yaxından gör. Boş torpağa basıb yer seç." : "Şəhər hələ boşdur. Torpağa bas, ilk binanı sən tik.");
+  $("cardLink").hidden = !c.link; if (c.link) $("cardLink").href = c.link;
+  $("cardPick").hidden = !land; $("cardX").hidden = !c.title;
+}
+function showLand(q) {
+  city.yerGoster(q);
+  card({ land: q, title: cost(q.w * q.h), text: `${q.w} × ${q.h} piksel, bu yer boşdur.` });
+}
+function tapped(hit) {
+  if (hit?.spot) {
+    const s = hit.spot; city.loqoyaUc(s.id);
+    return card(s.loqo ? { title: s.ad, text: `${s.w} × ${s.h} piksel. Reklam.`, link: s.link } : { title: "Saxlanılıb", text: "Bu yer ödəniş gözləyir." });
+  }
+  if (!hit) return;
+  const n = Math.min(50, biggest()), size = sel ? [sel.w, sel.h] : [n, n];
+  const q = n && nearest(...size, hit);
+  if (q) showLand(q); else { city.yerGoster(null); card({ title: "Boş yer yoxdur", text: "Bu ölçüdə yer qalmayıb." }); }
+}
+function hovered(s, x, y) {
+  tip.hidden = !s; if (!s) return;
+  tip.textContent = s.loqo ? s.ad : "Saxlanılıb";
+  tip.style.transform = `translate(${Math.min(x + 14, innerWidth - tip.offsetWidth - 8)}px, ${y + 18}px)`;
+}
+const label3d = (t, on) => { $("to3dText").textContent = t; btn3d.setAttribute("aria-pressed", on); btn3d.setAttribute("aria-label", on ? "2D xəritəyə qayıt" : "3D şəhəri aç"); };
+async function open3d() {
+  if (busy || in3d) return;
+  busy = true; btn3d.setAttribute("aria-busy", "true"); $("to3dText").textContent = "Yüklənir…";
+  try {
+    if (!city) { const m = await import("./sehir.js"); city = m.sehirQur({ yer: $("world"), basildi: tapped, uzerinde: hovered, calm: calm.matches }); }
+    await city.yenile(spots);
+    if (finding) { finding = false; board.classList.remove("finding"); }
+    stopAnim(); setScale(0); scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+    $("world").hidden = false; in3d = true; document.body.classList.add("d3");
+    $("zoomIn").disabled = $("zoomOut").disabled = false;
+    card(); render(); label3d("2D", true);
+    city.ac(() => { if (in3d && sel && free()) showLand({ ...sel }); });
+  } catch (e) {
+    console.error(e); label3d("3D", false);
+    $("hint").textContent = "3D bu cihazda açılmadı. Xəritədən istifadə et.";
+  } finally { busy = false; btn3d.removeAttribute("aria-busy"); }
+}
+function close3d(then) {
+  if (!in3d || busy) return;
+  busy = true; tip.hidden = true; card();
+  city.bagla(() => {
+    busy = in3d = false; $("world").hidden = true; document.body.classList.remove("d3");
+    label3d("3D", false); setScale(0); then?.();
+  });
+}
+btn3d.onclick = () => in3d ? close3d() : open3d();
+$("cardX").onclick = () => { city.yerGoster(null); card(); };
+$("cardPick").onclick = () => { const q = land; close3d(() => { set(q.x, q.y, q.w, q.h); reveal(); selEl.focus({ preventScroll: true }); }); };
+
 const DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 document.addEventListener("keydown", (e) => {
-  if (!sel || document.querySelector("dialog[open]")) return;
+  if (document.querySelector("dialog[open]")) return;
+  if (in3d) { if (e.key === "Escape") land || !$("cardX").hidden ? $("cardX").click() : close3d(); return; }
+  if (finding && e.key === "Escape") return openFinder(false);
+  if (!sel) return;
   if (e.key === "Escape") return clearSel();
   if (e.target === selEl && e.key === "Enter") { e.preventDefault(); return openOrder(); }
   const d = DIR[e.key];
@@ -282,14 +434,9 @@ document.querySelectorAll(".nudge button").forEach((b) => {
 $("clear").onclick = clearSel;
 $("next").onclick = openOrder;
 $("buy").onclick = () => {
-  if (!sel) {
-    const r = scroller.getBoundingClientRect();
-    let { cx: x, cy: y } = at({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
-    const taken = () => { sel = { x, y, w: 1, h: 1 }; return spots.find((s) => hits(sel, s)); };
-    for (let s, i = 0; (s = taken()) && i < W * H; i++) { x = s.x + s.w; if (x >= W) { x = 0; y = (y + 1) % H; } }
-  }
-  if (scale < CLOSE) setScale(WORK);
-  showSel(true); render(); selEl.focus();
+  if (in3d) return close3d(() => $("buy").click());
+  if (!sel) return openFinder(true);
+  reveal(); selEl.focus({ preventScroll: true });
 };
 
 /* ── Modal ── */
@@ -326,8 +473,8 @@ $("file").addEventListener("change", (e) => preview(e.target.files[0]));
 
 /* ── Loqonu sahəyə at ── */
 const dropSize = () => scale < CLOSE ? 50 : 10;   // uzun tərəfi, piksel
-const inField = (e) => { const r = scroller.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-function putLogo(f, cx, cy) {
+const inField = (e) => { if (in3d) return false; const r = scroller.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+function putLogo(f, cx, cy, auto) {
   if (!f) return;
   if (!isImage(f)) { $("hint").textContent = "Bu fayl şəkil deyil. PNG, JPG və ya SVG seç."; return; }
   const img = new Image(), url = URL.createObjectURL(f), c = point(cx, cy);
@@ -338,6 +485,7 @@ function putLogo(f, cx, cy) {
     const w = side(ratio >= 1 ? L : L * ratio), h = side(ratio >= 1 ? L / ratio : L);
     set(snap(c.x - w / 2, W - w), snap(c.y - h / 2, H - h), w, h);
     preview(f); render();
+    if (auto && !free()) another();   // düymə ilə yüklənən loqo tutulmuş yerə düşməsin
     showSel(); selEl.focus({ preventScroll: true });
   };
   img.onerror = () => { URL.revokeObjectURL(url); $("hint").textContent = "Şəkil açılmadı. Başqa fayl seç."; };
@@ -360,7 +508,7 @@ document.addEventListener("drop", (e) => {
 });
 $("pick").addEventListener("change", (e) => {
   const r = scroller.getBoundingClientRect();
-  putLogo(e.target.files[0], r.left + r.width / 2, r.top + r.height / 2);
+  putLogo(e.target.files[0], r.left + r.width / 2, r.top + r.height / 2, true);
 });
 ["dragenter", "dragover"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
 ["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); if (t === "drop") preview(e.dataTransfer.files[0]); }));
@@ -392,6 +540,7 @@ $("order").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!sel || $("send").disabled) return;
   if (!free()) return render();
+  if (demo) return fail("Bu, nümunə görünüşdür. Sifariş üçün əsas səhifəyə keç.");
   const ad = $("name").value.trim();
   $("name").setAttribute("aria-invalid", !ad);
   if (!ad) { fail("Biznesin adını yaz."); $("name").focus(); return; }
@@ -428,7 +577,8 @@ $("agree").addEventListener("change", () => { if ($("agree").checked && $("err")
 $("name").addEventListener("input", () => { if ($("name").value.trim()) { $("name").removeAttribute("aria-invalid"); if ($("err").dataset.kind !== "spot") fail(""); } });
 
 let whole = true;
-addEventListener("resize", () => { whole = $("zoomOut").disabled; setScale(whole ? 0 : scale); });
+// başlığın hündürlüyü dəyişəndə də sahə yenidən oturur
+new ResizeObserver(() => { whole = $("zoomOut").disabled; setScale(whole || in3d ? 0 : scale); if (in3d) $("zoomIn").disabled = $("zoomOut").disabled = false; }).observe(scroller);
 scale = minScale();
 setScale(scale);
 scroller.scrollTo(0, 0);

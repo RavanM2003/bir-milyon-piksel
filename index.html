@@ -35,14 +35,28 @@
     </div>
   </div>
 </main>
+<div class="world" id="world" hidden></div>
+<div class="tip" id="tip" aria-hidden="true" hidden></div>
 <p id="keys" class="sr">Ox düymələri bir piksel hərəkət etdirir, Shift və ox düymələri ölçünü bir piksel dəyişir, Enter sifarişi açır.</p>
 
-<div class="dock">
-  <div class="start" id="start">
+<div class="dock" id="dock">
+  <button type="button" class="panel to3d" id="to3d" aria-pressed="false"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 6h3v4H1zM5 1h3v9H5zM9 4h1v6H9z"/></svg><span id="to3dText">3D</span></button>
+  <div class="panel start" id="start">
     <p id="hint" role="status"></p>
+    <button type="button" class="plain edge" id="find">Boş yer tap</button>
     <label class="main pick">Loqo yüklə<input type="file" id="pick" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label>
   </div>
-  <div class="bar" id="bar" hidden>
+  <div class="panel finder" id="finder" role="group" aria-labelledby="finderT" hidden>
+    <div class="row"><p id="finderT" tabindex="-1"></p><button type="button" class="x" id="finderX" aria-label="Bağla">×</button></div>
+    <div class="sizes" id="sizes"></div>
+  </div>
+  <div class="panel card" id="card" role="status" hidden>
+    <div><strong id="cardT"></strong><span id="cardP"></span></div>
+    <a class="main" id="cardLink" target="_blank" rel="noopener sponsored" hidden>Sayta keç</a>
+    <button type="button" class="main" id="cardPick" hidden>Bu yeri seç</button>
+    <button type="button" class="x" id="cardX" aria-label="Bağla" hidden>×</button>
+  </div>
+  <div class="panel bar" id="bar" hidden>
     <div class="sum"><strong id="barPrice"></strong><span id="barSize"></span></div>
     <div class="nudge" role="group" aria-label="Bir piksel hərəkət etdir">
       <button type="button" data-d="-1,0" aria-label="Sola"><svg viewBox="0 0 7 7"><path d="M4 1h1v5H4V5H3V4H2V3h1V2h1z"/></svg></button>
@@ -51,9 +65,10 @@
       <button type="button" data-d="1,0" aria-label="Sağa"><svg viewBox="0 0 7 7"><path d="M2 1h1v1h1v1h1v1H4v1H3v1H2z"/></svg></button>
     </div>
     <button type="button" class="plain" id="clear">Ləğv et</button>
+    <button type="button" class="plain edge" id="other">Başqa yer</button>
     <button type="button" class="main" id="next">Sifariş et</button>
   </div>
-  <div class="zoom" role="group" aria-label="Böyütmə">
+  <div class="panel zoom" role="group" aria-label="Böyütmə">
     <button type="button" id="zoomOut" aria-label="Kiçilt">−</button>
     <button type="button" id="zoomIn" aria-label="Böyüt">+</button>
   </div>
@@ -79,6 +94,7 @@
     </label>
     <label class="agree"><input type="checkbox" id="agree"><span><a href="sertler.html" target="_blank">Şərtləri</a> oxudum. Loqonun 3 il reklam kimi göstərilməsinə razıyam.</span></label>
     <p class="err" id="err" role="alert"></p>
+    <button type="button" class="plain edge" id="move" hidden>Yaxın boş yerə keçir</button>
     <button class="main send" id="send" type="submit">Mesajı hazırla</button>
     <button type="button" class="text" data-close>Yerini dəyiş</button>
   </form>
@@ -94,7 +110,7 @@
   <div class="how">
     <div class="head"><h2 id="howT" tabindex="-1" autofocus>Necə işləyir</h2><button type="button" class="x" data-close aria-label="Bağla">×</button></div>
     <ol>
-      <li><h3>Yerini seç</h3><p>Loqonu sahəyə at və xanaların üstündə istədiyin yerə çək. Bir piksel üçün boş yerə bas, piksellər yaxınlaşsın.</p></li>
+      <li><h3>Yerini seç</h3><p>Loqonu sahəyə at və xanaların üstündə istədiyin yerə çək. Boş yer görmürsənsə, “Boş yer tap” düyməsinə bas, sayt özü tapsın.</p></li>
       <li><h3>Sifarişi göndər</h3><p>Hazır mesajı WhatsApp-da bizə göndər, loqonu da söhbətə əlavə et.</p></li>
       <li><h3>Ödə</h3><p>Ödəniş məlumatını WhatsApp-da yazırıq. 1 piksel 10 qəpik, ən kiçik sifariş 5 AZN. Satış hələ açılmayıb, indi ödəniş alınmır.</p></li>
       <li><h3>Loqon saytdadır</h3><p>Ödənişdən sonra loqonu 3 illik qoyuruq. Üstünə basan sənin səhifənə keçir.</p></li>
