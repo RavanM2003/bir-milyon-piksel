@@ -90,6 +90,7 @@ function setScale(s, cx, cy, focus) {
   scale = clamp(s, minScale(), MAX);
   board.style.setProperty("--s", scale);
   board.classList.toggle("close", scale >= CLOSE);
+  scroller.classList.toggle("pans", W * scale > scroller.clientWidth + 1 || H * scale > scroller.clientHeight + 1);
   const g = gap();
   board.style.margin = `${g.y}px ${g.x}px`;
   scroller.scrollLeft = p.x * scale + g.x - (cx - r.left);
@@ -119,7 +120,15 @@ function zoomTo(target, cx, cy) {
 $("zoomIn").onclick = () => in3d ? city.boyut(1.5) : sel ? zoomSel(scale * 2) : zoomTo(scale * 2);
 $("zoomOut").onclick = () => in3d ? city.boyut(1 / 1.5) : zoomTo(scale / 2);
 function zoomSel(s) { showSel(true); zoomTo(s); }
+// Yaxın görünüşdə çarx və iki barmaq sahəni sürüşdürür, Ctrl/Cmd və ya çimdik böyüdür.
+// Bütün sahə görünəndə sürüşdürməyə yer yoxdur, çarx yaxınlaşdırır. Bir hərəkət ortada rejim dəyişmir
+let wheelMode = "", wheelAt = 0;
 scroller.addEventListener("wheel", (e) => {
+  const zoomKey = e.ctrlKey || e.metaKey;
+  if (zoomKey) wheelMode = "zoom";
+  else if (e.timeStamp - wheelAt > 250) wheelMode = scroller.classList.contains("pans") ? "pan" : "zoom";
+  wheelAt = e.timeStamp;
+  if (wheelMode === "pan") { finish?.(); hover.hidden = true; return; }
   e.preventDefault(); stopAnim();
   setScale(scale * Math.exp(-clamp(e.deltaY, -60, 60) * (e.ctrlKey ? .01 : .006)), e.clientX, e.clientY);
 }, { passive: false });
@@ -160,7 +169,7 @@ function render() {
   $("dock").classList.toggle("picked", Boolean(sel) && !in3d);
   if (!sel) {
     $("hint").textContent = notice || (scale < CLOSE ? coarse.matches ? "Loqonu yüklə və ya boş yerə bas." : "Loqonu bura at və ya boş yerə bas."
-      : coarse.matches ? "Pikselin üstünə bas. Ölçünü sonra dəyişərsən." : "Bir piksel üçün bas, böyük yer üçün çək. Uzaqlaşmaq üçün çarxı fırlat.");
+      : coarse.matches ? "Pikselin üstünə bas. Ölçünü sonra dəyişərsən." : "Bir piksel üçün bas, böyük yer üçün çək. Sahəni çarxla sürüşdür.");
     return;
   }
   const { x, y, w, h } = sel, ok = free(), size = `${w} × ${h}`;

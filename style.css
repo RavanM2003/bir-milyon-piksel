@@ -37,6 +37,7 @@ h1 { font: 500 2.1rem/1 var(--display); letter-spacing: .015em; white-space: now
 /* Piksel sahəsi */
 .scroller, .world { grid-row: 2; grid-column: 1; }
 .scroller { display: grid; justify-content: start; align-content: start; overflow: hidden; background: #fff; touch-action: none; overscroll-behavior: none; }
+.scroller.pans { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ink) var(--tint); }
 .board {
   position: relative; width: calc(var(--s) * var(--cols) * 1px); height: calc(var(--s) * var(--rows) * 1px); outline: 1px solid var(--line2);
   cursor: zoom-in; user-select: none; -webkit-user-select: none; overflow: hidden;
