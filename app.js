@@ -22,7 +22,7 @@ const cost = (px) => azn(Math.max(cfg.minimum, px * cfg.qepik) / 100);
 const hits = (a, s) => a.x < s.x + s.w && s.x < a.x + a.w && a.y < s.y + s.h && s.y < a.y + a.h;
 async function api(url, body) {
   // Serversiz ilkin baxış: heç nə göndərilmir
-  if (!body) return {"W":1250,"H":800,"qepik":10,"minimum":500,"saat":24,"faiz":20,"whatsapp":"994502899141","satis":false,"demo":true,"yerler":[]};
+  if (!body) return {"W":1250,"H":800,"qepik":10,"minimum":500,"saat":24,"faiz":20,"whatsapp":"994502899141","satis":false,"yerler":[]};
   const voen = body.voen.replace(/\s+/g, "");
   if (voen && !/^\d{10}$/.test(voen)) throw new Error("VÖEN 10 rəqəm olmalıdır. Yoxdursa, boş saxla.");
   return { ...body, voen, link: body.link.trim(), loqo: null, mebleg: Math.max(cfg.minimum, body.w * body.h * cfg.qepik) };
@@ -33,11 +33,10 @@ async function api(url, body) {
   if (!r.ok) throw Object.assign(new Error(j.xeta || "Xəta oldu. Yenidən cəhd et."), { status: r.status });
   return j;
 }
-const real = () => spots.filter((s) => !s.demo);
 function drawSpots() {
   $("logos").replaceChildren(...spots.map((s) => {
     const el = document.createElement(s.link ? "a" : "div");
-    el.className = "spot" + (s.loqo ? "" : " reserved") + (s.demo ? " demo" : "");
+    el.className = "spot" + (s.loqo ? "" : " reserved");
     el.title = s.loqo ? `Reklam: ${s.ad}` : "Saxlanılıb";
     place(el, s.x, s.y, s.w, s.h);
     if (s.link) { el.href = s.link; el.target = "_blank"; el.rel = "noopener sponsored"; el.draggable = false; }
@@ -51,16 +50,11 @@ function drawSpots() {
 }
 async function refresh() {
   const d = await api("/api/yerler");
-  if (d.demo) {   // demo loqolar yalnız görünüş üçündür, həqiqi sifariş onların yerini götürür
-    await import("./numune.js");
-    d.yerler.push(...numuneYerler(W, H).filter((n) => !d.yerler.some((s) => hits(n, s))).map((n) => ({ ...n, id: "n" + n.id, demo: true })));
-  }
   const text = JSON.stringify(d);
   if (text === lastSpots) return;
   lastSpots = text; cfg = d; spots = d.yerler;
-  const taken = real().reduce((t, s) => t + s.w * s.h, 0);
+  const taken = spots.reduce((t, s) => t + s.w * s.h, 0);
   $("note").textContent = `1 piksel ${azn(cfg.qepik / 100)}. ` + (taken ? `${fmt(W * H - taken)} boşdur. Loqolar reklamdır.` : `Satışın ${cfg.faiz} faizi yardıma gedir.`);
-  if (cfg.demo) $("note").textContent = `1 piksel ${azn(cfg.qepik / 100)}. ` + (taken ? "Bəzi loqolar nümunədir." : "Loqolar nümunədir.");
   drawSpots(); render();
   if (finding) drawFinder();
   if (in3d) city.yenile(spots).then(() => card());
@@ -145,7 +139,7 @@ scroller.addEventListener("touchend", () => { pinch = null; });
 const step = () => scale < CLOSE ? 10 : 1;
 const snap = (v, max) => { const s = step(); return clamp(Math.round(v / s) * s, 0, Math.floor(max / s) * s); };
 const cellOf = (v) => Math.floor(v / step()) * step();
-const free = () => !real().some((s) => hits(sel, s));
+const free = () => !spots.some((s) => hits(sel, s));
 function set(x, y, w = sel.w, h = sel.h) {
   w = clamp(w, 1, W); h = clamp(h, 1, H);
   sel = { x: clamp(x, 0, W - w), y: clamp(y, 0, H - h), w, h };
@@ -273,18 +267,16 @@ board.addEventListener("click", (e) => {
 
 /* ── Boş yer tap: ölçünü seç, ən yaxın boş yer özü tapılsın ── */
 const R = W + 1, sums = new Int32Array(R * (H + 1));   // sums[y, x]: sol yuxarı küncdən bura qədər tutulan piksellər
-let sumsFor = null, sumsAll = null, offered = [], origin = null, finding = false;
-// all: demo loqoların yeri də dolu sayılır ki, əvvəlcə tam boş yer təklif olunsun
-function prepare(all) {
-  if (sumsFor === spots && sumsAll === all) return;
-  if (sumsFor !== spots) offered = [];
+let sumsFor = null, offered = [], origin = null, finding = false;
+function prepare() {
+  if (sumsFor === spots) return;
   sums.fill(0);
-  for (const s of all ? spots : real()) for (let y = s.y; y < s.y + s.h; y++) sums.fill(1, (y + 1) * R + s.x + 1, (y + 1) * R + s.x + s.w + 1);
+  for (const s of spots) for (let y = s.y; y < s.y + s.h; y++) sums.fill(1, (y + 1) * R + s.x + 1, (y + 1) * R + s.x + s.w + 1);
   for (let y = 1; y <= H; y++) for (let x = 1, row = 0; x < R; x++) { row += sums[y * R + x]; sums[y * R + x] = row + sums[(y - 1) * R + x]; }
-  sumsFor = spots; sumsAll = all;
+  sumsFor = spots; offered = [];
 }
-function nearest(w, h, c, all, skip = [], away = 0) {
-  prepare(all);
+function nearest(w, h, c, skip = [], away = 0) {
+  prepare();
   for (const st of [10, 1]) {   // əvvəlcə 10 piksellik xanalara oturan yer
     let best = null, min = Infinity;
     for (let y = 0; y <= H - h; y += st) for (let x = 0; x <= W - w; x += st) {
@@ -298,7 +290,7 @@ function nearest(w, h, c, all, skip = [], away = 0) {
   return null;
 }
 function biggest() {   // ən böyük boş kvadratın tərəfi
-  prepare(false);
+  prepare();
   const taken = (x, y) => sums[(y + 1) * R + x + 1] - sums[y * R + x + 1] - sums[(y + 1) * R + x] + sums[y * R + x];
   const side = new Int16Array(R); let max = 0;
   for (let y = 0; y < H; y++) for (let x = 0, diag = 0; x < W; x++) {
@@ -313,10 +305,9 @@ function reveal() {
   if (Math.min(sel.w, sel.h) * scale < 24) zoomSel(Math.min(WORK, 90 / Math.max(sel.w, sel.h))); else showSel();
 }
 function goFree(w, h, c, more) {
-  prepare(true);
+  prepare();
   if (!more) { offered = []; origin = c; }
-  const look = (all) => (more && nearest(w, h, origin, all, offered, 100)) || nearest(w, h, origin, all, offered) || (offered = [], nearest(w, h, origin, all));
-  const q = look(true) || look(false);
+  const q = (more && nearest(w, h, origin, offered, 100)) || nearest(w, h, origin, offered) || (offered = [], nearest(w, h, origin));
   if (!q) return false;
   offered.push(q); finding = false; board.classList.remove("finding");
   set(q.x, q.y, w, h); reveal();
@@ -345,7 +336,7 @@ const selCentre = () => ({ x: sel.x + sel.w / 2, y: sel.y + sel.h / 2 });
 function another() {
   const ok = free(), last = offered.at(-1);
   // yer əl ilə dəyişibsə, axtarış yeni yerdən başlayır
-  if (ok && (!last || last.x !== sel.x || last.y !== sel.y || last.w !== sel.w || last.h !== sel.h)) { prepare(true); offered = [{ ...sel }]; origin = selCentre(); }
+  if (ok && (!last || last.x !== sel.x || last.y !== sel.y || last.w !== sel.w || last.h !== sel.h)) { prepare(); offered = [{ ...sel }]; origin = selCentre(); }
   if (goFree(sel.w, sel.h, selCentre(), ok)) return true;
   const n = biggest(), t = n ? `Bu ölçüdə boş yer yoxdur. Ən böyüyü ${n} × ${n}` : "Boş yer qalmayıb";
   $("barSize").textContent = t; if (orderDlg.open) $("err").textContent = t + ".";
@@ -371,12 +362,11 @@ function showLand(q) {
 function tapped(hit) {
   if (hit?.spot) {
     const s = hit.spot; city.loqoyaUc(s.id);
-    if (s.demo) return card({ land: { x: s.x, y: s.y, w: s.w, h: s.h }, title: s.ad, text: `Bu yer boşdur: ${s.w} × ${s.h} piksel, ${cost(s.w * s.h)}.` });
     return card(s.loqo ? { title: s.ad, text: `${s.w} × ${s.h} piksel. Reklam.`, link: s.link } : { title: "Saxlanılıb", text: "Bu yer ödəniş gözləyir." });
   }
   if (!hit) return;
   const n = Math.min(50, biggest()), size = sel ? [sel.w, sel.h] : [n, n];
-  const q = n && (nearest(...size, hit, true) || nearest(...size, hit, false));
+  const q = n && nearest(...size, hit);
   if (q) showLand(q); else { city.yerGoster(null); card({ title: "Boş yer yoxdur", text: "Bu ölçüdə yer qalmayıb." }); }
 }
 function hovered(s, x, y) {
